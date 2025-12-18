@@ -16,10 +16,8 @@ import model.User;
 import threads.HiloConnection;
 
 /**
- * Implementation of ClassDAO using database operations.
- * Handles all database interactions for users and admins.
- * Provides login, signup, deletion, modification, and retrieval of usernames.
- * 
+ * Implementation of ClassDAO using database operations. Handles all database interactions for users and admins. Provides login, signup, deletion, modification, and retrieval of usernames.
+ *
  * Author: acer
  */
 public class DBImplementation implements ClassDAO {
@@ -32,6 +30,7 @@ public class DBImplementation implements ClassDAO {
     private String urlDB;
     private String userDB;
     private String passwordDB;
+    private Connection con;
 
     // SQL statements
     private final String SQLSINGUPPROFILE = "INSERT INTO PROFILE_ (USERNAME, PASSWORD_, EMAIL, NAME_, TELEPHONE, SURNAME) VALUES (?,?,?,?,?,?);";
@@ -52,11 +51,35 @@ public class DBImplementation implements ClassDAO {
      * Default constructor that loads DB configuration.
      */
     public DBImplementation() {
-        this.configFile = ResourceBundle.getBundle("model.configClass");
-        this.driverDB = this.configFile.getString("Driver");
-        this.urlDB = this.configFile.getString("Conn");
-        this.userDB = this.configFile.getString("DBUser");
-        this.passwordDB = this.configFile.getString("DBPass");
+        try {
+            // 1. Intentamos cargar del archivo de configuración
+            this.configFile = ResourceBundle.getBundle("model.configClass");
+            this.driverDB = this.configFile.getString("Driver");
+            this.urlDB = this.configFile.getString("Conn");
+            this.userDB = this.configFile.getString("DBUser");
+            this.passwordDB = this.configFile.getString("DBPass");
+
+            // 2. ¡IMPORTANTE! Abrimos la conexión aquí
+            this.con = java.sql.DriverManager.getConnection(this.urlDB, this.userDB, this.passwordDB);
+            System.out.println("✅ Conexión establecida desde Config File.");
+
+        } catch (Exception e) {
+            System.err.println("⚠ Fallo al leer config, intentando conexión directa...");
+
+            // 3. PLAN B: Si falla el config, usamos tus datos directos
+            try {
+                String url = "jdbc:mysql://localhost:3306/CRUD?serverTimezone=UTC";
+                String user = "root";
+                String pass = "abcd*1234"; // Tu contraseña
+
+                this.con = java.sql.DriverManager.getConnection(url, user, pass);
+                System.out.println("✅ Conexión establecida Directamente (Hardcoded).");
+
+            } catch (SQLException ex) {
+                System.err.println("❌ ERROR CRÍTICO: No se pudo conectar a la BD.");
+                ex.printStackTrace();
+            }
+        }
     }
 
     /**
@@ -112,8 +135,12 @@ public class DBImplementation implements ClassDAO {
             e.printStackTrace();
         } finally {
             try {
-                if (stmt != null) stmt.close();
-                if (con != null) con.close();
+                if (stmt != null) {
+                    stmt.close();
+                }
+                if (con != null) {
+                    con.close();
+                }
             } catch (SQLException e) {
                 System.out.println("Error closing database connection");
                 e.printStackTrace();
@@ -155,7 +182,9 @@ public class DBImplementation implements ClassDAO {
             e.printStackTrace();
         } finally {
             try {
-                if (stmt != null) stmt.close();
+                if (stmt != null) {
+                    stmt.close();
+                }
                 connectionThread.releaseConnection();
             } catch (SQLException e) {
                 System.out.println("Error closing DB connection after signup");
@@ -176,13 +205,13 @@ public class DBImplementation implements ClassDAO {
         PreparedStatement stmtUser = null;
         try {
             Connection con = waitForConnection(connectionThread);
-            
+
             // verificar password
             String checkPassword = "SELECT PASSWORD_ FROM PROFILE_ WHERE USERNAME = ?";
             stmt = con.prepareStatement(checkPassword);
             stmt.setString(1, username);
             ResultSet rs = stmt.executeQuery();
-            
+
             if (rs.next()) {
                 String dbPassword = rs.getString("PASSWORD_");
                 if (!dbPassword.equals(password)) {
@@ -193,14 +222,14 @@ public class DBImplementation implements ClassDAO {
             }
             rs.close();
             stmt.close();
-            
+
             // eliminar de USER_ primero
             String deleteUser = "DELETE FROM USER_ WHERE USERNAME = ?";
             stmtUser = con.prepareStatement(deleteUser);
             stmtUser.setString(1, username);
             stmtUser.executeUpdate();
             stmtUser.close();
-            
+
             // eliminar de PROFILE_
             stmt = con.prepareStatement(SLQDELETEPROFILE);
             stmt.setString(1, username);
@@ -238,13 +267,13 @@ public class DBImplementation implements ClassDAO {
         PreparedStatement stmtDeleteAdmin = null;
         try {
             Connection con = waitForConnection(connectionThread);
-            
+
             // verificar password del admin logueado
             String checkAdminPassword = "SELECT PASSWORD_ FROM PROFILE_ WHERE USERNAME = ?";
             stmt = con.prepareStatement(checkAdminPassword);
             stmt.setString(1, adminUsername);
             ResultSet rs = stmt.executeQuery();
-            
+
             if (rs.next()) {
                 String dbPassword = rs.getString("PASSWORD_");
                 if (!dbPassword.equals(adminPassword)) {
@@ -255,21 +284,21 @@ public class DBImplementation implements ClassDAO {
             }
             rs.close();
             stmt.close();
-            
+
             // eliminar de USER_ si existe
             String deleteUser = "DELETE FROM USER_ WHERE USERNAME = ?";
             stmtDeleteUser = con.prepareStatement(deleteUser);
             stmtDeleteUser.setString(1, usernameToDelete);
             stmtDeleteUser.executeUpdate();
             stmtDeleteUser.close();
-            
+
             // eliminar de ADMIN_ si existe
             String deleteAdmin = "DELETE FROM ADMIN_ WHERE USERNAME = ?";
             stmtDeleteAdmin = con.prepareStatement(deleteAdmin);
             stmtDeleteAdmin.setString(1, usernameToDelete);
             stmtDeleteAdmin.executeUpdate();
             stmtDeleteAdmin.close();
-            
+
             // eliminar de PROFILE_
             String deleteProfile = "DELETE FROM PROFILE_ WHERE USERNAME = ?";
             stmt = con.prepareStatement(deleteProfile);
@@ -310,7 +339,7 @@ public class DBImplementation implements ClassDAO {
 
         try {
             Connection con = waitForConnection(connectionThread);
-            
+
             // actualizar PROFILE_
             stmt = con.prepareStatement(SQLMODIFYPROFILE);
             stmt.setString(1, password);
@@ -328,7 +357,7 @@ public class DBImplementation implements ClassDAO {
                 stmtUser.setString(2, username);
                 stmtUser.executeUpdate();
                 stmtUser.close();
-                
+
                 success = true;
             } else {
                 System.out.println("Usuario no encontrado en la base de datos");
@@ -376,8 +405,12 @@ public class DBImplementation implements ClassDAO {
             e.printStackTrace();
         } finally {
             try {
-                if (stmt != null) stmt.close();
-                if (con != null) con.close();
+                if (stmt != null) {
+                    stmt.close();
+                }
+                if (con != null) {
+                    con.close();
+                }
             } catch (SQLException e) {
                 System.out.println("Error closing DB connection after retrieving usernames");
                 e.printStackTrace();
@@ -386,13 +419,6 @@ public class DBImplementation implements ClassDAO {
         return listaUsuarios;
     }
 
-    /**
-     * Waits for a connection from a HiloConnection thread.
-     *
-     * @param thread The HiloConnection thread
-     * @return Connection object
-     * @throws InterruptedException if thread is interrupted
-     */
     private Connection waitForConnection(HiloConnection thread) throws InterruptedException {
         int attempts = 0;
         while (!thread.isReady() && attempts < 50) {
@@ -403,6 +429,62 @@ public class DBImplementation implements ClassDAO {
     }
 
     public List<Product> getAllProducts() {
-        throw new UnsupportedOperationException("Not supported yet."); //To change body of generated methods, choose Tools | Templates.
+        List<Product> products = new ArrayList<>();
+
+        if (this.con == null) {
+            System.err.println("La conexión es NULA. Revisa tu constructor.");
+            return products;
+        }
+
+        String sql = "SELECT p.*, b.PACK_AMOUNT, k.CARD_AMOUNT, c.RARITY "
+                + "FROM PRODUCT p "
+                + "LEFT JOIN BOOSTER_BOX b ON p.PRODUCT_ID = b.PRODUCT_ID "
+                + "LEFT JOIN BOOSTER_PACK k ON p.PRODUCT_ID = k.PRODUCT_ID "
+                + "LEFT JOIN CARD c ON p.PRODUCT_ID = c.PRODUCT_ID";
+
+        try (PreparedStatement stmt = con.prepareStatement(sql);
+                ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                Product p = null;
+
+                // --- 1. IDENTIFICAR TIPO ---
+                if (rs.getObject("PACK_AMOUNT") != null) {
+                    model.BoosterBox box = new model.BoosterBox();
+                    box.setPackAmount(rs.getInt("PACK_AMOUNT"));
+                    p = box;
+                } else if (rs.getObject("CARD_AMOUNT") != null) {
+                    model.BoosterPack pack = new model.BoosterPack();
+                    pack.setCardAmount(rs.getInt("CARD_AMOUNT"));
+                    p = pack;
+                } else if (rs.getString("RARITY") != null) {
+                    model.Card card = new model.Card();
+                    card.setRarity(rs.getString("RARITY"));
+                    p = card;
+                } else {
+                    p = new model.Card(); // Default
+                }
+
+                // --- 2. DATOS COMUNES ---
+                p.setProductId(rs.getInt("PRODUCT_ID"));
+                p.setName(rs.getString("NAME"));
+                p.setPrice(rs.getDouble("PRICE"));
+                p.setStock(rs.getInt("STOCK"));
+                p.setImagePath(rs.getString("IMAGE_PATH"));
+
+                try {
+                    p.setGameType(model.GameType.valueOf(rs.getString("GAME_TYPE")));
+                } catch (Exception e) {
+                    p.setGameType(model.GameType.MAGIC);
+                }
+
+                products.add(p);
+            }
+        } catch (SQLException e) {
+            System.err.println("Error SQL en getAllProducts:");
+            e.printStackTrace();
+        }
+        return products;
     }
+
 }

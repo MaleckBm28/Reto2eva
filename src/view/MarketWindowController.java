@@ -53,9 +53,9 @@ public class MarketWindowController implements Initializable {
             allProducts = db.getAllProducts(); 
             
             if (allProducts.isEmpty()) {
-                System.out.println("⚠ La base de datos devolvió 0 productos.");
+                System.out.println("La base de datos devolvió 0 productos.");
             } else {
-                System.out.println("✅ Productos cargados: " + allProducts.size());
+                System.out.println("Productos cargados: " + allProducts.size());
             }
 
             // Pintamos el Grid con todos los productos

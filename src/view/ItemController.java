@@ -1,7 +1,8 @@
 package view;
 
-import java.io.InputStream; // <--- IMPORTANTE: Añade este import
+import java.io.InputStream;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
@@ -11,43 +12,56 @@ import model.Product;
 
 public class ItemController {
 
-    @FXML private ImageView imgProduct;
-    @FXML private Label lblName;
-    @FXML private Label lblPrice;
-    @FXML private Spinner<Integer> spinnerAmount;
+    @FXML
+    private ImageView imgProduct;
+    @FXML
+    private Label lblName;
+    @FXML
+    private Label lblPrice;
+    @FXML
+    private Spinner<Integer> spinnerAmount;
+    @FXML
+    private Button btnAdd; // <--- Nuevo ID del botón
 
     private Product product;
 
     public void setData(Product product) {
         this.product = product;
-        
-        // 1. Poner textos
-        this.lblName.setText(product.getName());
-        this.lblPrice.setText("€" + product.getPrice());
 
-        // 2. Configurar Spinner
-        SpinnerValueFactory<Integer> valueFactory = new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 10, 1);
-        spinnerAmount.setValueFactory(valueFactory);
+        // 1. Datos básicos
+        lblName.setText(product.getName());
+        lblPrice.setText("€" + String.format("%.2f", product.getPrice()));
 
-        // 3. CARGAR IMAGEN (Corregido)
+        // 2. LÓGICA DE STOCK (Limitar Spinner)
+        int stockActual = product.getStock();
+
+        if (stockActual > 0) {
+            // Configura el Spinner: Mínimo 1, Máximo = Stock, Valor inicial 1
+            SpinnerValueFactory<Integer> valueFactory
+                    = new SpinnerValueFactory.IntegerSpinnerValueFactory(1, stockActual, 1);
+            spinnerAmount.setValueFactory(valueFactory);
+
+            // Habilitar botón
+            btnAdd.setDisable(false);
+            btnAdd.setText("Add to Cart");
+        } else {
+            // Si no hay stock (0)
+            btnAdd.setDisable(true);
+            btnAdd.setText("Sin Stock");
+            spinnerAmount.setDisable(true); // Opcional: bloquear el spinner también
+        }
+
+        // 3. Cargar Imagen
         try {
-            String rutaImagen = product.getImagePath(); 
-            
-            if (rutaImagen != null && !rutaImagen.isEmpty()) {
-                // CAMBIO: Usamos 'InputStream' explícitamente en vez de 'var'
-                InputStream stream = getClass().getResourceAsStream(rutaImagen);
-                
+            String path = product.getImagePath();
+            if (path != null && !path.isEmpty()) {
+                InputStream stream = getClass().getResourceAsStream(path);
                 if (stream != null) {
-                    Image image = new Image(stream);
-                    this.imgProduct.setImage(image);
-                } else {
-                    // ESTO ES VITAL: Si sale este mensaje en rojo en tu consola,
-                    // es que la ruta está mal o la carpeta no se ha refrescado.
-                    System.err.println("❌ IMAGEN NO ENCONTRADA: " + rutaImagen);
+                    imgProduct.setImage(new Image(stream));
                 }
             }
         } catch (Exception e) {
-            System.err.println("Error cargando imagen: " + e.getMessage());
+            System.err.println("Error imagen: " + e.getMessage());
         }
     }
 }

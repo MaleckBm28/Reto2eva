@@ -432,7 +432,7 @@ public class DBImplementation implements ClassDAO {
         List<Product> products = new ArrayList<>();
 
         if (this.con == null) {
-            System.err.println("La conexión es NULA. Revisa tu constructor.");
+            System.err.println("conexion null");
             return products;
         }
 
@@ -448,7 +448,6 @@ public class DBImplementation implements ClassDAO {
             while (rs.next()) {
                 Product p = null;
 
-                // --- 1. IDENTIFICAR TIPO ---
                 if (rs.getObject("PACK_AMOUNT") != null) {
                     model.BoosterBox box = new model.BoosterBox();
                     box.setPackAmount(rs.getInt("PACK_AMOUNT"));
@@ -462,10 +461,9 @@ public class DBImplementation implements ClassDAO {
                     card.setRarity(rs.getString("RARITY"));
                     p = card;
                 } else {
-                    p = new model.Card(); // Default
+                    p = new model.Card();
                 }
 
-                // --- 2. DATOS COMUNES ---
                 p.setProductId(rs.getInt("PRODUCT_ID"));
                 p.setName(rs.getString("NAME"));
                 p.setPrice(rs.getDouble("PRICE"));
